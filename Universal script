@@ -1,0 +1,321 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local localPlayer = Players.LocalPlayer
+local autoAttackActive = false
+local attackConnection = nil
+local attackDistance = 15
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "AutoAttackGUI"
+screenGui.Parent = game:GetService("CoreGui")
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 340, 0, 200)
+mainFrame.Position = UDim2.new(0.5, -170, 0.5, -100)
+mainFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+mainFrame.BackgroundTransparency = 0.2
+mainFrame.Parent = screenGui
+
+local frameCorner = Instance.new("UICorner")
+frameCorner.CornerRadius = UDim.new(0, 12)
+frameCorner.Parent = mainFrame
+
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 30)
+titleBar.Position = UDim2.new(0, 0, 0, 0)
+titleBar.BackgroundTransparency = 1
+titleBar.Parent = mainFrame
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, 0, 1, 0)
+titleLabel.Position = UDim2.new(0, 0, 0, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "Distance Attack"
+titleLabel.TextColor3 = Color3.new(1, 1, 1)
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextSize = 22
+titleLabel.Parent = titleBar
+
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.new(0, 26, 0, 26)
+closeButton.Position = UDim2.new(1, -32, 0, 2)
+closeButton.BackgroundColor3 = Color3.fromRGB(55, 55, 55)
+closeButton.Text = "X"
+closeButton.TextColor3 = Color3.new(1, 1, 1)
+closeButton.Font = Enum.Font.GothamBold
+closeButton.TextSize = 18
+closeButton.Parent = mainFrame
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 6)
+closeCorner.Parent = closeButton
+
+closeButton.MouseButton1Click:Connect(function()
+    screenGui:Destroy()
+end)
+
+local dragging = false
+local dragInput
+local dragStart
+local startPos
+
+titleBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+titleBar.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement then
+        dragInput = input
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input == dragInput then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+local sliderFrame = Instance.new("Frame")
+sliderFrame.Size = UDim2.new(0.9, 0, 0, 45)
+sliderFrame.Position = UDim2.new(0.05, 0, 0, 50)
+sliderFrame.BackgroundTransparency = 1
+sliderFrame.Parent = mainFrame
+
+local sliderBar = Instance.new("Frame")
+sliderBar.Size = UDim2.new(1, 0, 0.35, 0)
+sliderBar.Position = UDim2.new(0, 0, 0.65, 0)
+sliderBar.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+sliderBar.Parent = sliderFrame
+
+local sliderCorner = Instance.new("UICorner")
+sliderCorner.CornerRadius = UDim.new(0, 8)
+sliderCorner.Parent = sliderBar
+
+local sliderFill = Instance.new("Frame")
+sliderFill.Size = UDim2.new(0.15, 0, 1, 0)
+sliderFill.Position = UDim2.new(0, 0, 0, 0)
+sliderFill.BackgroundColor3 = Color3.fromRGB(120, 120, 255)
+sliderFill.Parent = sliderBar
+
+local fillCorner = Instance.new("UICorner")
+fillCorner.CornerRadius = UDim.new(0, 8)
+fillCorner.Parent = sliderFill
+
+local sliderKnob = Instance.new("ImageLabel")
+sliderKnob.Size = UDim2.new(0, 20, 0, 20)
+sliderKnob.Position = UDim2.new(0.15, -10, 0.5, -10)
+sliderKnob.BackgroundColor3 = Color3.fromRGB(200, 200, 200)
+sliderKnob.Image = ""
+sliderKnob.Parent = sliderBar
+
+local knobCorner = Instance.new("UICorner")
+knobCorner.CornerRadius = UDim.new(0, 10)
+knobCorner.Parent = sliderKnob
+
+local sliderValueLabel = Instance.new("TextLabel")
+sliderValueLabel.Size = UDim2.new(1, 0, 0, 22)
+sliderValueLabel.Position = UDim2.new(0, 0, 0, 100)
+sliderValueLabel.BackgroundTransparency = 1
+sliderValueLabel.Text = "Distance: " .. attackDistance
+sliderValueLabel.TextColor3 = Color3.new(1, 1, 1)
+sliderValueLabel.Font = Enum.Font.Gotham
+sliderValueLabel.TextSize = 14
+sliderValueLabel.Parent = mainFrame
+
+local targetDistanceLabel = Instance.new("TextLabel")
+targetDistanceLabel.Size = UDim2.new(1, 0, 0, 22)
+targetDistanceLabel.Position = UDim2.new(0, 0, 0, 125)
+targetDistanceLabel.BackgroundTransparency = 1
+targetDistanceLabel.Text = "Target Distance: 0"
+targetDistanceLabel.TextColor3 = Color3.new(1, 1, 1)
+targetDistanceLabel.Font = Enum.Font.Gotham
+targetDistanceLabel.TextSize = 14
+targetDistanceLabel.Parent = mainFrame
+
+local toggleButton = Instance.new("TextButton")
+toggleButton.Size = UDim2.new(0.9, 0, 0, 32)
+toggleButton.Position = UDim2.new(0.05, 0, 0, 150)
+toggleButton.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+toggleButton.Text = "OFF"
+toggleButton.TextColor3 = Color3.new(1, 1, 1)
+toggleButton.Font = Enum.Font.GothamBold
+toggleButton.TextSize = 14
+toggleButton.Parent = mainFrame
+
+local buttonCorner = Instance.new("UICorner")
+buttonCorner.CornerRadius = UDim.new(0, 8)
+buttonCorner.Parent = toggleButton
+
+local infoLabel = Instance.new("TextLabel")
+infoLabel.Size = UDim2.new(1, 0, 0, 22)
+infoLabel.Position = UDim2.new(0, 0, 0, 50)
+infoLabel.BackgroundTransparency = 1
+infoLabel.Text = "Updated tolik_scripter | original script prespeshnikShaslika"
+infoLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+infoLabel.Font = Enum.Font.Gotham
+infoLabel.TextSize = 12
+infoLabel.TextXAlignment = Enum.TextXAlignment.Left
+infoLabel.Parent = mainFrame
+
+local minValue = 1
+local maxValue = 1000
+
+local function updateDistanceFromSlider(positionX)
+    local barX = sliderBar.AbsolutePosition.X
+    local barWidth = sliderBar.AbsoluteSize.X
+    local relative = math.clamp((positionX - barX) / barWidth, 0, 1)
+    local value = math.floor(minValue + (maxValue - minValue) * relative)
+    attackDistance = value
+
+    sliderValueLabel.Text = "Distance: " .. value
+    sliderKnob.Position = UDim2.new(relative, -10, 0.5, -10)
+    sliderFill.Size = UDim2.new(relative, 0, 1, 0)
+end
+
+local draggingSlider = false
+
+sliderKnob.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        draggingSlider = true
+    end
+end)
+
+sliderKnob.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        draggingSlider = false
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    if draggingSlider then
+        local mouse = game.Players.LocalPlayer:GetMouse()
+        updateDistanceFromSlider(mouse.X)
+    end
+end)
+
+sliderBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        local mouse = game.Players.LocalPlayer:GetMouse()
+        updateDistanceFromSlider(mouse.X)
+    end
+end)
+
+local function findClosestEnemy()
+    local closestPlayer = nil
+    local closestDistance = attackDistance
+
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= localPlayer and player.Character and player.Character:FindFirstChild("Humanoid") then
+            local enemyHumanoid = player.Character.Humanoid
+            local enemyRootPart = player.Character:FindFirstChild("HumanoidRootPart")
+            local playerRootPart = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+
+            if enemyHumanoid.Health > 0 and enemyRootPart and playerRootPart then
+                local distance = (enemyRootPart.Position - playerRootPart.Position).Magnitude
+
+                if distance < closestDistance then
+                    closestPlayer = player
+                    closestDistance = distance
+                end
+            end
+        end
+    end
+
+    return closestPlayer, closestDistance
+end
+
+local function performAttack()
+    if not localPlayer.Character then return end
+
+    local character = localPlayer.Character
+    local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character:FindFirstChild("Humanoid")
+
+    if not humanoidRootPart or not humanoid or humanoid.Health <= 0 then return end
+
+    local closestEnemy, enemyDistance = findClosestEnemy()
+
+    if closestEnemy and closestEnemy.Character then
+        local enemyRootPart = closestEnemy.Character:FindFirstChild("HumanoidRootPart")
+        if enemyRootPart then
+            humanoidRootPart.CFrame = CFrame.new(
+                humanoidRootPart.Position,
+                Vector3.new(enemyRootPart.Position.X, humanoidRootPart.Position.Y, enemyRootPart.Position.Z)
+            )
+
+            local equippedTool = character:FindFirstChildWhichIsA("Tool")
+            if equippedTool then
+                equippedTool:Activate()
+                if equippedTool.Handle then
+                    equippedTool.Handle.Position = enemyRootPart.Position
+                end
+            end
+
+            if localPlayer.Backpack:FindFirstChildOfClass("Tool") and character:FindFirstChildOfClass("Tool") == nil then
+                local toolToEquip = localPlayer.Backpack:FindFirstChildOfClass("Tool")
+                humanoid:EquipTool(toolToEquip)
+            end
+        end
+    end
+
+    -- update target distance label
+    targetDistanceLabel.Text = "Target Distance: " .. (enemyDistance or 0)
+
+    return closestEnemy
+end
+
+local function startAutoAttack()
+    if attackConnection then
+        attackConnection:Disconnect()
+    end
+
+    attackConnection = RunService.Heartbeat:Connect(function()
+        if autoAttackActive and localPlayer.Character then
+            pcall(function()
+                performAttack()
+            end)
+        end
+    end)
+end
+
+local function stopAutoAttack()
+    if attackConnection then
+        attackConnection:Disconnect()
+        attackConnection = nil
+    end
+end
+
+local function toggleAutoAttack()
+    autoAttackActive = not autoAttackActive
+
+    if autoAttackActive then
+        startAutoAttack()
+        toggleButton.Text = "ON"
+        toggleButton.BackgroundColor3 = Color3.fromRGB(80, 20, 20)
+    else
+        stopAutoAttack()
+        toggleButton.Text = "OFF"
+        toggleButton.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    end
+end
+
+localPlayer.CharacterAdded:Connect(function(character)
+    if autoAttackActive then
+        task.wait(1)
+        startAutoAttack()
+    end
+end)
+
+toggleButton.MouseButton1Click:Connect(toggleAutoAttack)
